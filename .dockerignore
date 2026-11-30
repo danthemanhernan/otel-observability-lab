@@ -1,0 +1,20 @@
+.git
+.venv
+**/__pycache__
+**/*.py[cod]
+.DS_Store
+outputs
+work
+
+# Credentials, machine-specific configuration, and local telemetry
+.aws/
+.ssh/
+.codex/
+.agents/
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+.env
+.env.*

@@ -1,0 +1,78 @@
+services:
+  shop:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    environment:
+      SERVICE_NAME: shop
+      PORT: "8080"
+      INVENTORY_URL: http://inventory:8081
+      PREPARE_DELAY_MS: "${PREPARE_DELAY_MS:-650}"
+      INVENTORY_TIMEOUT_SECONDS: "${INVENTORY_TIMEOUT_SECONDS:-2}"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      - inventory
+      - otel-collector
+
+  inventory:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    environment:
+      SERVICE_NAME: inventory
+      PORT: "8081"
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      - otel-collector
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.136.0
+    command: ["--config=/etc/otelcol-contrib/otel-collector.yaml"]
+    volumes:
+      - ./collector/otel-collector.yaml:/etc/otelcol-contrib/otel-collector.yaml:ro
+    ports:
+      - "127.0.0.1:4317:4317"   # OTLP gRPC
+      - "127.0.0.1:4318:4318"   # OTLP HTTP
+      - "127.0.0.1:8889:8889"   # Prometheus exporter
+      - "127.0.0.1:13133:13133" # health check
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.57.0
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"
+
+  prometheus:
+    image: prom/prometheus:v2.53.0
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9091:9090" # 9090 is commonly used by an existing Prometheus
+    depends_on:
+      - otel-collector
+
+  grafana:
+    image: grafana/grafana:11.1.0
+    environment:
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/otel-lab.json
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "127.0.0.1:3001:3000" # 3000 is commonly used by an existing Grafana
+    depends_on:
+      - prometheus
+      - jaeger

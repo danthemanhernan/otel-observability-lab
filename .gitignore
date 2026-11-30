@@ -1,0 +1,23 @@
+__pycache__/
+*.py[cod]
+.venv/
+.DS_Store
+
+
+# Local credentials and generated lab artifacts
+.env
+.env.*
+!.env.example
+outputs/
+work/
+
+# Credentials, machine-specific configuration, and local telemetry
+.aws/
+.ssh/
+.codex/
+.agents/
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
